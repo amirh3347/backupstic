@@ -1,0 +1,63 @@
+lang: fa
+title: بکاپ خودکار دیتابیس و سرور با restic | Backupstic
+description: ابزار متن‌باز و رایگان برای بکاپ خودکار PostgreSQL، MongoDB، Redis و فایل‌های سرور لینوکس با restic، همراه با داشبورد وب و تست بازیابی.
+---
+<div class="wrap hero">
+<h1>بکاپ خودکار دیتابیس و سرور، با اطمینان از بازیابی</h1>
+<p class="lead">Backupstic یک داشبورد متن‌باز برای restic است که روی سرور خودتان نصب می‌شود. از PostgreSQL، MongoDB، Redis و فایل‌های سرورهای لینوکس طبق زمان‌بندی بکاپ رمزنگاری‌شده می‌گیرد و می‌تواند بازیابی آن را تست کند.</p>
+<div class="actions">
+<a class="btn main" href="#install">نصب با Docker</a>
+<a class="btn" href="{repo}">مشاهده در GitHub</a>
+</div>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="{root}assets/images/dashboard-dark.webp">
+<img class="shot" src="{root}assets/images/dashboard-light.webp" width="1600" height="915" alt="داشبورد بکاپ Backupstic با پروفایل‌های PostgreSQL و MongoDB و Redis">
+</picture>
+</div>
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>بکاپی که تست نشده، قابل اعتماد نیست</h2>
+<p>تمام شدن بکاپ ثابت نمی‌کند که می‌شود آن را برگرداند. Backupstic می‌تواند بعد از هر بکاپ، کل مسیر بازیابی را اجرا کند:</p>
+<ul class="checks">
+<li>بازیابی و رمزگشایی نسخهٔ ذخیره‌شده در restic</li>
+<li>مقایسهٔ SHA-256 فایل‌ها</li>
+<li>خواندن کامل همهٔ آرشیوهای داخل بکاپ</li>
+<li>بازیابی واقعی بکاپ PostgreSQL روی یک سرور آزمایشی</li>
+<li>بررسی فایل Redis با <code>redis-check-rdb</code></li>
+</ul>
+</div>
+<img class="shot" src="{root}assets/images/backup-health-check.webp" width="1290" height="1277" loading="lazy" alt="گزارش تست سلامت بکاپ و بازیابی PostgreSQL">
+</div>
+</section>
+<section class="wrap">
+<h2>امکانات</h2>
+<div class="grid">
+<div><h3>بکاپ دیتابیس</h3><p>بکاپ‌گیری از PostgreSQL، MongoDB و Redis بدون نوشتن اسکریپت.</p></div>
+<div><h3>بکاپ فایل‌های سرور</h3><p>جمع‌آوری فایل‌ها و تنظیمات سرورهای لینوکس از طریق SSH و rsync.</p></div>
+<div><h3>زمان‌بندی و نگهداری</h3><p>هر پروفایل زمان‌بندی cron و تعداد نسخه‌های خودش را دارد.</p></div>
+<div><h3>فضای S3 و MinIO</h3><p>ذخیره روی دیسک محلی، MinIO یا هر فضای ابری سازگار با S3.</p></div>
+<div><h3>بازیابی بعد از خرابی سرور</h3><p>تنظیمات هر پروفایل، رمزنگاری‌شده، کنار بکاپ‌ها می‌ماند و روی سرور جدید برمی‌گردد.</p></div>
+<div><h3>بدون وابستگی</h3><p>بکاپ‌ها مخزن استاندارد restic هستند و بدون Backupstic هم باز می‌شوند.</p></div>
+</div>
+</section>
+<section class="band" id="install">
+<div class="wrap">
+<h2>نصب با Docker Compose</h2>
+<p>یک سرور لینوکس با Docker Engine و Docker Compose نسخهٔ ۲ لازم دارید.</p>
+<pre><code>git clone https://github.com/amirh3347/backupstic.git
+cd backupstic
+./init.sh
+docker compose up -d --build</code></pre>
+<p>سپس <code>http://127.0.0.1:5000</code> را باز کنید و با نام کاربری <code>admin</code> و رمزی که <code>init.sh</code> نمایش داده وارد شوید. رمز restic را بیرون از سرور بکاپ هم نگه دارید؛ بدون آن هیچ بکاپی باز نمی‌شود.</p>
+</div>
+</section>
+<section class="wrap" id="guides">
+<h2>راهنماها (انگلیسی)</h2>
+<ul>
+<li><a href="{root}guides/postgresql-backup-restic/" hreflang="en">بکاپ PostgreSQL با restic</a></li>
+<li><a href="{root}guides/mongodb-backup-restic/" hreflang="en">بکاپ MongoDB با restic</a></li>
+<li><a href="{root}guides/redis-backup-restic/" hreflang="en">بکاپ Redis با restic</a></li>
+<li><a href="{root}guides/verify-restic-backups/" hreflang="en">تست و بررسی سلامت بکاپ‌های restic</a></li>
+</ul>
+</section>

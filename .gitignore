@@ -29,3 +29,6 @@ venv/
 # Logs and local environment
 *.log
 .env
+
+# Website build output
+_site/

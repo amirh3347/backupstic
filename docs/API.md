@@ -1,16 +1,18 @@
 # Backup Dashboard API Documentation
 
-این سند برای تیم Frontend نوشته شده تا بتوانند APIهای Backup Dashboard را در یک اپلیکیشن دیگر مصرف کنند.
+[فارسی](API.fa.md)
+
+This document describes the Backup Dashboard API for use from other applications and scripts.
 
 ## Base URL
 
-در محیط local یا docker compose:
+For a local or Docker Compose installation:
 
 ```text
 http://localhost:5000
 ```
 
-در Postman collection از متغیر زیر استفاده شده است:
+The Postman collection uses this variable:
 
 ```text
 {{baseUrl}}
@@ -18,9 +20,9 @@ http://localhost:5000
 
 ## Authentication
 
-به جز `GET /api/health` و `POST /api/login`، همه APIها نیاز به JWT دارند.
+Every endpoint except `GET /api/health`, `POST /api/login` and the one-time download links under `/dl/` requires a JWT.
 
-Header مشترک:
+Common headers:
 
 ```http
 Authorization: Bearer {{token}}
@@ -84,7 +86,7 @@ Response:
 
 ## Common Response Shape
 
-بیشتر endpointها این الگو را دارند:
+Most endpoints follow this pattern:
 
 ```json
 {
@@ -92,7 +94,7 @@ Response:
 }
 ```
 
-در خطا:
+On error:
 
 ```json
 {
@@ -103,7 +105,7 @@ Response:
 
 ## Profile Types
 
-مقدار `type` یکی از این‌ها است:
+`type` is one of:
 
 ```text
 postgresql
@@ -112,14 +114,14 @@ redis
 ssh_files
 ```
 
-`ssh_files` همان Configuration Backup است.
+`ssh_files` is what the dashboard calls Configuration Backup.
 
 ## Security Notes
 
-- فیلدهای `password` و `ssh_password` در storage به شکل encrypted ذخیره می‌شوند.
-- فیلدهای secret در responseهای list/get/update profile برنمی‌گردند.
-- فیلدهای secret مخزن Restic مثل `password`, `aws_access_key_id`, `aws_secret_access_key` هم encrypted ذخیره می‌شوند و در response حذف می‌شوند.
-- دانلود backup به شکل یک repository رمزنگاری‌شده Restic برگردانده می‌شود.
+- `password` and `ssh_password` are encrypted in storage.
+- Secret fields are never returned by the profile list, get or update responses.
+- Restic repository secrets such as `password`, `aws_access_key_id` and `aws_secret_access_key` are also encrypted in storage and removed from responses.
+- The default backup download is an encrypted restic repository.
 
 ## Profiles
 
@@ -249,9 +251,9 @@ Request:
 POST /api/profiles
 ```
 
-نکته مهم: هنگام create/update برای `ssh_files`، backend اتصال SSH و نصب بودن `rsync` روی سرور مقصد را validate می‌کند.
+Important: when an `ssh_files` profile is created or updated, the backend validates the SSH connection and checks that `rsync` is installed on the target server.
 
-Request با کلید برنامه:
+Request using the application key:
 
 ```json
 {
@@ -288,7 +290,7 @@ Request با کلید برنامه:
 }
 ```
 
-Request با password:
+Request using a password:
 
 ```json
 {
@@ -326,11 +328,11 @@ Request با password:
 PUT /api/profiles/{profile_id}
 ```
 
-می‌توانید کل profile را بفرستید یا فقط فیلدهای تغییر کرده را. Backend داده جدید را با profile قبلی merge می‌کند.
+Send the whole profile or only the changed fields. The backend merges the new data into the existing profile.
 
-`max_backups` اگر بزرگ‌تر از صفر باشد، بعد از هر backup موفق فقط همان تعداد snapshot آخر آن profile نگه داشته می‌شود و قدیمی‌ترها با `restic forget --prune` حذف می‌شوند. اگر `0` باشد retention سراسری استفاده می‌شود.
+If `max_backups` is greater than zero, only that many of the profile's latest snapshots are kept after each successful backup, and older ones are removed with `restic forget --prune`. If it is `0`, the global retention policy is used.
 
-Snapshotهای جدید با tag پایدار `profile:{profile_id}` ذخیره می‌شوند. این باعث می‌شود تغییر نام profile باعث خراب شدن retention نشود. برای snapshotهای قدیمی‌تر، backend از مسیر staging مثل `/var/backups/.staging/{profile_id}` هم profile را تشخیص می‌دهد.
+New snapshots carry the stable tag `profile:{profile_id}`, so renaming a profile does not break retention. For older snapshots, the backend also recognises the profile from its staging path, such as `/var/backups/.staging/{profile_id}`.
 
 Request:
 
@@ -350,7 +352,7 @@ Request:
 DELETE /api/profiles/{profile_id}
 ```
 
-این endpoint فقط metadata مربوط به profile را حذف می‌کند. snapshotهای موجود برای جلوگیری از حذف ناخواسته داده حفظ می‌شوند و در صورت نیاز باید جداگانه از endpoint حذف backup پاک شوند.
+This endpoint deletes only the profile metadata. Existing snapshots are kept to prevent accidental data loss; delete them separately with the backup deletion endpoint if needed.
 
 Response:
 
@@ -364,7 +366,7 @@ Response:
 
 ## Configuration Backup Public Key
 
-برای نمایش Public Key برنامه به کاربر:
+To show the application's public key to the user:
 
 ```http
 GET /api/config-backup/public-key
@@ -379,13 +381,13 @@ Response:
 }
 ```
 
-کاربر باید این public key را روی سرور مقصد داخل `authorized_keys` همان user اضافه کند.
+The user must add this public key to the same user's `authorized_keys` on the target server.
 
 ## Restic Repositories
 
-هر profile با `repository_id` مشخص می‌کند backup در کدام مخزن Restic ذخیره شود. مقدار پیش‌فرض `default` است.
+Each profile's `repository_id` selects the restic repository that stores its backups. The default is `default`.
 
-Restic خودش داده‌ها را encrypt می‌کند. مقدار `password` همان رمز repository است و برای restore/decrypt لازم می‌شود.
+restic encrypts the data itself. `password` is the repository password and is required to restore or decrypt.
 
 ### List Repositories
 
@@ -446,9 +448,9 @@ Request:
 }
 ```
 
-برای provider داخلی یا هر S3-compatible storage، دو روش قابل استفاده است.
+There are two ways to configure a private provider or any other S3-compatible storage.
 
-روش اول، ساختن `repository` با فرمت Restic:
+First, provide `repository` in restic format:
 
 ```json
 {
@@ -462,7 +464,7 @@ Request:
 }
 ```
 
-روش دوم، ارسال endpoint و bucket جداگانه؛ backend مقدار `repository` را می‌سازد:
+Second, send the endpoint and bucket separately, and the backend builds `repository`:
 
 ```json
 {
@@ -478,13 +480,13 @@ Request:
 }
 ```
 
-در UI هم برای provider داخلی:
+In the UI, for such a provider:
 
-- `Repository Type`: مقدار `S3`
-- `S3 Endpoint`: آدرسی که provider داده، مثل `https://s3.example.ir`
-- `Bucket / Prefix`: مثلا `my-bucket/backups/prod`
-- `Access Key` و `Secret Key`: مقادیر provider
-- `Region`: اگر provider مقدار خاصی نداده، `us-east-1` معمولاً کافی است
+- `Repository Type`: `S3`
+- `S3 Endpoint`: the address given by the provider, such as `https://s3.example.com`
+- `Bucket / Prefix`: for example `my-bucket/backups/prod`
+- `Access Key` and `Secret Key`: the provider's values
+- `Region`: `us-east-1` is usually enough unless the provider specifies another value
 
 ### Create MinIO Repository
 
@@ -512,7 +514,7 @@ Request:
 PUT /api/restic-repositories/{repository_id}
 ```
 
-اگر secretها را خالی بفرستید، مقدار قبلی حفظ می‌شود.
+If secrets are sent empty, their previous values are kept.
 
 ```json
 {
@@ -553,13 +555,13 @@ Response:
 
 ### Configuration Backup (Disaster Recovery)
 
-هر repository یک کپی از profileهایی که در آن backup می‌گیرند را داخل خودش نگه می‌دارد: یک snapshot کوچک با tag `backupstic-config`، host `backupstic` و فایل `/backupstic-config.json`. این فایل با رمز همان repository رمز شده است (secretهای profile داخلش هستند تا بدون `PROFILE_SECRET_KEY` سرور قبلی هم قابل restore باشد). بعد از هر تغییر profile و بعد از هر backup، فقط اگر محتوا عوض شده باشد نسخه جدید ذخیره می‌شود. این snapshotها در لیست backupها و آمار نمایش داده نمی‌شوند.
+Each repository stores a copy of the profiles that back up into it: a small snapshot with the tag `backupstic-config`, the host `backupstic` and the file `/backupstic-config.json`. It is encrypted with the repository password, and includes profile secrets so it can be restored without the old server's `PROFILE_SECRET_KEY`. After each profile change and each backup, a new version is saved only if the content changed. These snapshots are hidden from backup lists and statistics.
 
 ```http
 GET /api/restic-repositories/{repo_id}/config-backups[?snapshot_id=...]
 ```
 
-لیست نسخه‌های ذخیره‌شده (جدیدترین اول) و پیش‌نمایش restore یک نسخه (پیش‌فرض: جدیدترین):
+Lists the stored versions, newest first, and previews the restore of one version (the newest by default):
 
 ```json
 {
@@ -572,7 +574,7 @@ GET /api/restic-repositories/{repo_id}/config-backups[?snapshot_id=...]
 }
 ```
 
-`status` هر profile: `new` (روی این سرور نیست)، `exists` (با همین id هست)، `name_conflict` (profile دیگری با همین نام و نوع هست)، `invalid`. `backups` تعداد snapshotهای این profile در repository است. secretها در این response برنمی‌گردند.
+Each profile's `status` is `new` (not on this server), `exists` (same id is present), `name_conflict` (another profile has the same name and type) or `invalid`. `backups` is the number of this profile's snapshots in the repository. Secrets are not returned.
 
 ```http
 POST /api/restic-repositories/{repo_id}/config-backups/restore
@@ -581,13 +583,13 @@ Content-Type: application/json
 {"snapshot_id": "<optional>", "profile_ids": ["<optional>"], "overwrite": false}
 ```
 
-profileها با همان id قبلی ساخته می‌شوند و `repository_id` آن‌ها به همین repository اشاره می‌کند؛ بنابراین backupهای قبلی، retention و تاریخچه دوباره به آن‌ها وصل می‌شوند. `exists` فقط با `overwrite: true` جایگزین می‌شود و `name_conflict` همیشه رد می‌شود. Response شامل `restored`, `replaced`, `skipped`, `failed` و `results` است.
+Profiles are created with their original ids and their `repository_id` points to this repository, so earlier backups, retention and history are attached to them again. `exists` is replaced only with `overwrite: true`, and `name_conflict` is always skipped. The response contains `restored`, `replaced`, `skipped`, `failed` and `results`.
 
 ```http
 POST /api/restic-repositories/{repo_id}/config-backups
 ```
 
-همین الان کانفیگ را در repository ذخیره می‌کند. در `GET /api/restic-repositories` هر repository فیلد `config_backup` با `synced_at`, `profiles`, `pending` دارد.
+Saves the configuration to the repository immediately. In `GET /api/restic-repositories`, each repository has a `config_backup` field with `synced_at`, `profiles` and `pending`.
 
 ### Delete Repository Definition
 
@@ -595,7 +597,7 @@ POST /api/restic-repositories/{repo_id}/config-backups
 DELETE /api/restic-repositories/{repository_id}
 ```
 
-این endpoint فقط تعریف مخزن را حذف می‌کند و فایل‌ها/snapshotهای داخل مخزن Restic را حذف نمی‌کند. مخزن `default` قابل حذف نیست.
+This endpoint removes only the repository definition, not the files or snapshots inside the restic repository. The `default` repository cannot be deleted.
 
 ## Backup Operations
 
@@ -605,7 +607,7 @@ DELETE /api/restic-repositories/{repository_id}
 POST /api/backup
 ```
 
-Backup پروفایل‌های انتخابی:
+Back up selected profiles:
 
 ```json
 {
@@ -614,7 +616,7 @@ Backup پروفایل‌های انتخابی:
 }
 ```
 
-Backup همه پروفایل‌های enabled:
+Back up all enabled profiles:
 
 ```json
 {
@@ -631,7 +633,7 @@ Legacy modes:
 }
 ```
 
-Legacy modeهای مجاز:
+Allowed legacy modes:
 
 ```text
 full
@@ -677,7 +679,7 @@ Response when running:
 }
 ```
 
-وقتی یک Health Check در مرحله restore است، همین قفل را نگه می‌دارد تا backupهای زمان‌بندی‌شده و prune با آن تداخل نکنند. در این حالت پاسخ این شکل است (فیلد `kind` جدید و اختیاری است):
+While a health check is in its restore step, it holds the same lock so that scheduled backups and prune do not interfere. The response then looks like this (`kind` is a newer, optional field):
 
 ```json
 {
@@ -697,15 +699,15 @@ Response when running:
 GET /api/snapshots
 ```
 
-پارامترهای مفید برای داشبورد:
+Useful dashboard parameters:
 
 ```http
 GET /api/snapshots?active_profiles_only=1&respect_retention=1
 ```
 
-- `active_profiles_only=1`: فقط snapshotهای مربوط به profileهای فعلی سامانه را برمی‌گرداند.
-- `respect_retention=1`: خروجی را مطابق `max_backups` هر profile محدود می‌کند.
-- `repository_id=default`: فقط snapshotهای یک Restic repository مشخص را برمی‌گرداند.
+- `active_profiles_only=1`: return only snapshots that belong to current profiles.
+- `respect_retention=1`: limit the output according to each profile's `max_backups`.
+- `repository_id=default`: return only snapshots from one restic repository.
 
 Response:
 
@@ -734,7 +736,7 @@ Response:
 GET /api/backups
 ```
 
-این endpoint snapshotها را به format ساده‌تر backup تبدیل می‌کند.
+This endpoint converts snapshots to a simpler backup format.
 
 Response:
 
@@ -772,7 +774,7 @@ Response:
 }
 ```
 
-نکته: مقدار `output` یک string است که هر خط آن JSON خروجی `restic ls --json` است.
+Note: `output` is a string in which each line is JSON output from `restic ls --json`.
 
 ### Download Backup
 
@@ -786,11 +788,11 @@ Response:
 Binary .restic.tar.gz file
 ```
 
-Frontend باید این endpoint را با `fetch` و header `Authorization` صدا بزند و response را blob کند. فایل دانلودی شامل یک repository رمزنگاری‌شده Restic است، نه فایل‌های restore شده به صورت plaintext.
+A frontend should call this endpoint with `fetch` and the `Authorization` header, then read the response as a blob. The download contains an encrypted restic repository, not restored plaintext files.
 
 ### Decrypt / Restore Downloaded File
 
-بعد از دانلود `backup_<id>.restic.tar.gz`:
+After downloading `backup_<id>.restic.tar.gz`:
 
 ```bash
 mkdir restore-work
@@ -804,9 +806,9 @@ restic snapshots
 restic restore latest --target ./restore-output
 ```
 
-رمز مورد نیاز همان `password` مخزن Restic مربوط به snapshot است. این password از API برنمی‌گردد و باید از تنظیمات امن خودتان داشته باشید.
+The required password is the `password` of the restic repository that holds the snapshot. The API never returns it, so keep it in your own secure records.
 
-### Download Plain Backup (بدون رمز و بدون پوشه اضافه)
+### Download Plain Backup (unencrypted, no wrapper folders)
 
 ```http
 POST /api/backup/{backup_id}/download-plain
@@ -815,18 +817,18 @@ Content-Type: application/json
 {"password": "<restic repository password>"}
 ```
 
-snapshot روی سرور restore و decrypt می‌شود و خود فایل‌های backup بدون repository رستیک و بدون مسیرهای `var/backups/.staging/<id>/` برگردانده می‌شوند:
+The snapshot is restored and decrypted on the server, and the backup files are returned without the restic repository or the `var/backups/.staging/<id>/` path:
 
-- اگر snapshot فقط یک فایل gzip داشته باشد (مثلاً `app_20260101_020000.sql.gz` یا `mongo_….tar.gz`؛ فایل‌های `*.manifest.json` در نظر گرفته نمی‌شوند)، همان فایل مستقیم دانلود می‌شود.
-- در غیر این صورت یک `<profile>_<YYYYMMDD_HHMMSS>_<short_id>.tar.gz` ساخته می‌شود که همه فایل‌ها مستقیماً در ریشه آن هستند.
+- If the snapshot contains a single gzip file (such as `app_20260101_020000.sql.gz` or `mongo_….tar.gz`; `*.manifest.json` files are ignored), that file is downloaded directly.
+- Otherwise a `<profile>_<YYYYMMDD_HHMMSS>_<short_id>.tar.gz` is created with all files at its root.
 
-نام فایل در header `Content-Disposition` است. چون خروجی رمز ندارد، `password` باید همان رمز مخزن Restic همان snapshot باشد (توکن ورود به تنهایی کافی نیست).
+The file name is in the `Content-Disposition` header. Because the output is unencrypted, `password` must be the password of that snapshot's restic repository; a login token alone is not enough.
 
-خطاها: `400` اگر password خالی یا id نامعتبر باشد، `403` برای password اشتباه (با فیلد `attempts_left`)، `404` اگر snapshot پیدا نشود، `429` بعد از `PLAIN_DOWNLOAD_MAX_FAILURES` (پیش‌فرض `5`) password اشتباه در `PLAIN_DOWNLOAD_FAILURE_WINDOW` ثانیه (پیش‌فرض `300`) با header `Retry-After`، `507` اگر فضای دیسک کافی نباشد.
+Errors: `400` if the password is empty or the id is invalid; `403` for a wrong password (with `attempts_left`); `404` if the snapshot is not found; `429` with a `Retry-After` header after `PLAIN_DOWNLOAD_MAX_FAILURES` (default `5`) wrong passwords within `PLAIN_DOWNLOAD_FAILURE_WINDOW` seconds (default `300`); `507` if there is not enough disk space.
 
 ### One-Time Download Link
 
-فایل روی سرور در background آماده می‌شود و یک لینک یک‌بارمصرف برمی‌گردد که بدون login کار می‌کند (مثلاً با `curl` روی یک سرور دیگر). مرورگر فایل را مستقیم و stream شده دانلود می‌کند (بدون نگه داشتن کل فایل در حافظه).
+The file is prepared in the background on the server, and a one-time link is returned that works without login (for example with `curl` on another server). Browsers stream the file directly to disk without holding it all in memory.
 
 ```http
 POST /api/backup/{backup_id}/download-link
@@ -835,7 +837,7 @@ Content-Type: application/json
 {"format": "plain", "password": "<restic repository password>"}
 ```
 
-`format` یکی از `plain` (همان خروجی Download Plain Backup؛ `password` الزامی) یا `encrypted` (bundle رمزنگاری‌شده Restic؛ بدون password) است. Response با status `202`:
+`format` is either `plain` (same output as Download Plain Backup; `password` is required) or `encrypted` (the encrypted restic bundle; no password). The response has status `202`:
 
 ```json
 {
@@ -846,25 +848,25 @@ Content-Type: application/json
 }
 ```
 
-`token` فقط در همین response برمی‌گردد و روی دیسک ذخیره نمی‌شود (`id` همان SHA-256 توکن است).
+`token` is returned only in this response and is not stored on disk (`id` is the SHA-256 of the token).
 
 ```http
-GET /api/download-links/{id}      # وضعیت: preparing | ready | claimed | failed
-DELETE /api/download-links/{id}   # لغو لینک و حذف فایل
+GET /api/download-links/{id}      # status: preparing | ready | claimed | failed
+DELETE /api/download-links/{id}   # revoke the link and delete the file
 ```
 
-استفاده از لینک (بدون header احراز هویت):
+Using the link (no authentication header):
 
 ```http
-GET  /dl/{token}   # صفحه دانلود؛ لینک را مصرف نمی‌کند (preview اپ‌های چت لینک را نمی‌سوزاند)
-POST /dl/{token}   # دانلود فایل؛ فقط یک بار
+GET  /dl/{token}   # download page; does not consume the link, so chat app previews are safe
+POST /dl/{token}   # download the file; works only once
 ```
 
 ```bash
 curl -fOJ -X POST 'https://backup.example.com/dl/<token>'
 ```
 
-بعد از اولین `POST` فایل از سرور حذف می‌شود و درخواست‌های بعدی `410` (already used) می‌گیرند. لینک `DOWNLOAD_LINK_TTL_SECONDS` ثانیه (پیش‌فرض `3600`) بعد از آماده شدن منقضی می‌شود. حداکثر `DOWNLOAD_LINK_MAX_PREPARING` (پیش‌فرض `2`) لینک هم‌زمان در حال آماده‌سازی مجاز است (`429`). اگر dashboard وسط آماده‌سازی restart شود، لینک `failed` می‌شود. محدودیت password اشتباه و خطاهای `400/403/404/429/507` مثل Download Plain Backup است.
+After the first `POST`, the file is deleted from the server and later requests receive `410` (already used). The link expires `DOWNLOAD_LINK_TTL_SECONDS` seconds (default `3600`) after it is ready. At most `DOWNLOAD_LINK_MAX_PREPARING` (default `2`) links can be prepared at once (`429`). If the dashboard restarts during preparation, the link becomes `failed`. Wrong-password limits and the `400/403/404/429/507` errors are the same as for Download Plain Backup.
 
 ### Delete Backup Snapshot
 
@@ -883,25 +885,25 @@ Response:
 
 ### Verify Backup (Health Check)
 
-سلامت یک backup را end-to-end بررسی می‌کند؛ دقیقاً همان مسیری که کاربر بعد از دانلود طی می‌کند:
+Checks a backup end to end, following the same path a user takes after downloading it:
 
-1. `restore` — restore کردن snapshot از مخزن Restic
-2. `package` — ساخت همان bundle رمزنگاری‌شده‌ای که دانلود برمی‌گرداند
-3. `extract` — باز کردن `tar.gz`
-4. `decrypt` — باز کردن مخزن با password (و اطمینان از اینکه password اشتباه رد می‌شود) و restore محتوا
-5. `compare` — مقایسه SHA-256 همه فایل‌ها با restore اول
-6. `archives` — تست کامل همه archiveهای داخل backup (`.gz`, `.tar.gz`, `.tgz`, `.tar`, `.zip`, `.bz2`, `.xz`, `.json`, `.rdb`, `.sql`)؛ برای dump PostgreSQL وجود marker پایان dump چک می‌شود و فایل‌های RDB ردیس با `redis-check-rdb` (ساختار و checksum) بررسی می‌شوند
-7. `postgres` — restore واقعی هر dump پستگرس روی یک PostgreSQL موقت و اختصاصی (`VERIFY_POSTGRES_URL`). هر دیتابیس در یک دیتابیس موقت `backupstic_verify_*` restore و بعد حذف می‌شود. اگر تنظیم نشده باشد یا dump پستگرسی وجود نداشته باشد، status این step برابر `skipped` است و روی نتیجه کلی اثری ندارد
+1. `restore`: restore the snapshot from the restic repository
+2. `package`: build the same encrypted bundle that the download returns
+3. `extract`: unpack the `tar.gz`
+4. `decrypt`: open the repository with the password (and confirm that a wrong password is rejected), then restore its contents
+5. `compare`: compare the SHA-256 of every file with the first restore
+6. `archives`: fully test every archive in the backup (`.gz`, `.tar.gz`, `.tgz`, `.tar`, `.zip`, `.bz2`, `.xz`, `.json`, `.rdb`, `.sql`); PostgreSQL dumps are checked for the end-of-dump marker, and Redis RDB files are checked with `redis-check-rdb` (structure and checksum)
+7. `postgres`: restore every PostgreSQL dump into a dedicated scratch PostgreSQL server (`VERIFY_POSTGRES_URL`). Each database is restored into a temporary `backupstic_verify_*` database that is then dropped. If this is not configured or there is no PostgreSQL dump, the step is `skipped` and does not affect the overall result
 
-کار در background اجرا می‌شود و فقط یک verification هم‌زمان مجاز است. حدود ۳ برابر حجم backup فضای موقت لازم دارد و فایل‌های موقت در پایان پاک می‌شوند.
+The job runs in the background, and only one verification can run at a time. It needs about three times the backup size in temporary space, and temporary files are removed at the end.
 
-**Health check خودکار بعد از هر backup:** اگر در profile مقدار `verify_after_backup` برابر `true` باشد، `backup-all.sh` بعد از ساخت snapshot جدید آن را در `verify-queue/<snapshot_id>.json` قرار می‌دهد. dashboard هر `AUTO_VERIFY_POLL_SECONDS` ثانیه (پیش‌فرض `15`؛ `0` = غیرفعال) صف را چک می‌کند و وقتی هیچ backup و verification دیگری در حال اجرا نباشد، همین health check را اجرا می‌کند. در نتیجه این verificationها `trigger` برابر `after_backup` است (برای اجرای دستی `manual`). تا زمانی که در صف است، `GET /api/verifications` برای آن snapshot وضعیت `scheduled` برمی‌گرداند.
+**Automatic health check after every backup:** if a profile has `verify_after_backup` set to `true`, `backup-all.sh` places each new snapshot in `verify-queue/<snapshot_id>.json`. The dashboard checks the queue every `AUTO_VERIFY_POLL_SECONDS` seconds (default `15`; `0` disables it) and runs the same health check when no other backup or verification is running. These verifications have `trigger` set to `after_backup` (`manual` for manual runs). While a snapshot is queued, `GET /api/verifications` returns the status `scheduled` for it.
 
 ```http
 POST /api/backup/{backup_id}/verify
 ```
 
-`backup_id` می‌تواند short id (۸ کاراکتر) یا full id باشد. Response با status `202`:
+`backup_id` can be a short id (8 characters) or a full id. The response has status `202`:
 
 ```json
 {
@@ -921,27 +923,27 @@ POST /api/backup/{backup_id}/verify
 }
 ```
 
-خطاها: `400` برای id نامعتبر، `404` اگر snapshot پیدا نشود، `409` اگر verification دیگری در حال اجرا باشد (در این حالت `verification` همان job در حال اجرا است).
+Errors: `400` for an invalid id, `404` if the snapshot is not found, and `409` if another verification is running (`verification` is then the running job).
 
 ```http
 GET /api/backup/{backup_id}/verify
 ```
 
-آخرین نتیجه verification این snapshot (برای polling هر ۱-۲ ثانیه). مقدار `status` یکی از این‌هاست:
+Returns the latest verification result for this snapshot (suitable for polling every 1-2 seconds). `status` is one of:
 
 ```text
 queued | running | passed | warning | failed | interrupted
 ```
 
-(در `GET /api/verifications` مقدار `scheduled` هم ممکن است: یعنی health check خودکار در صف است و هنوز شروع نشده.)
+(`GET /api/verifications` can also return `scheduled`: an automatic health check is queued but has not started.)
 
-مقدار `status` هر step یکی از `pending | running | passed | warning | failed | skipped` است. `archives` لیست فایل‌های تست‌شده با `path`, `format`, `size`, `status`, `detail` است. `postgres` (در صورت اجرا) لیست dumpها با `path`, `status`, `detail`, `databases`, `tables`, `rows`, `errors` است. `summary` شامل `postgres_version` و `files`, `bytes`, `archives_total`, `archives_passed`, `archives_warning`, `archives_failed` می‌شود. اگر dashboard وسط کار restart شود، status به `interrupted` تغییر می‌کند.
+Each step's `status` is one of `pending | running | passed | warning | failed | skipped`. `archives` lists the tested files with `path`, `format`, `size`, `status` and `detail`. `postgres`, when run, lists the dumps with `path`, `status`, `detail`, `databases`, `tables`, `rows` and `errors`. `summary` contains `postgres_version`, `files`, `bytes`, `archives_total`, `archives_passed`, `archives_warning` and `archives_failed`. If the dashboard restarts during a run, the status becomes `interrupted`.
 
 ```http
 GET /api/verifications
 ```
 
-آخرین نتیجه (خلاصه) برای همه snapshotهایی که چک شده‌اند، با کلید full snapshot id:
+Returns the latest result (summary) for every checked snapshot, keyed by full snapshot id:
 
 ```json
 {
@@ -952,11 +954,11 @@ GET /api/verifications
 }
 ```
 
-متغیرهای محیطی اختیاری:
+Optional environment variables:
 
-- `VERIFY_LOCK_WAIT_SECONDS` (پیش‌فرض `3600`): مرحله restore حداکثر چقدر منتظر تمام شدن backup در حال اجرا بماند.
-- `VERIFY_POSTGRES_URL`: آدرس PostgreSQL موقت و اختصاصی برای step هفتم (با `./init.sh --with-postgres-verify` ساخته می‌شود؛ هرگز سرور دارای داده واقعی را اینجا قرار ندهید).
-- `VERIFY_POSTGRES_TIMEOUT` (پیش‌فرض `7200`): حداکثر زمان restore هر dump به ثانیه.
+- `VERIFY_LOCK_WAIT_SECONDS` (default `3600`): how long the restore step waits for a running backup to finish.
+- `VERIFY_POSTGRES_URL`: address of the dedicated scratch PostgreSQL server for step seven (created by `./init.sh --with-postgres-verify`; never point it at a server with real data).
+- `VERIFY_POSTGRES_TIMEOUT` (default `7200`): maximum time to restore each dump, in seconds.
 
 ## Logs And Scheduling
 
@@ -1087,7 +1089,7 @@ Response:
 GET /api/health
 ```
 
-نیاز به token ندارد.
+No token is required.
 
 Response:
 
@@ -1102,51 +1104,51 @@ Response:
 
 ### Suggested Initial Load
 
-برای داشبورد دیگر:
+For a custom dashboard:
 
 1. `POST /api/login`
-2. ذخیره token
+2. Store the token
 3. `GET /api/status`
 4. `GET /api/restic-repositories`
 5. `GET /api/profiles`
 6. `GET /api/snapshots`
-7. هر 10 تا 30 ثانیه `GET /api/backup-status`
+7. `GET /api/backup-status` every 10 to 30 seconds
 
 ### Secret Fields
 
-برای امنیت، passwordها در response برنمی‌گردند. در فرم edit، فیلد password را empty نشان دهید. اگر کاربر مقدار جدید وارد نکرد، همان مقدار قبلی حفظ می‌شود. برای تغییر password باید مقدار جدید را در `PUT` بفرستید.
+For security, passwords are never returned in responses. Show the password field empty in edit forms. If the user does not enter a new value, the previous one is kept. To change the password, send the new value in the `PUT` request.
 
 ### Snapshot Tags
 
-Snapshotهای profile-based با دو tag ذخیره می‌شوند:
+Profile-based snapshots are stored with these tags, in addition to the stable `profile:{profile_id}` tag:
 
 ```text
 profile name
 profile type
 ```
 
-مثال:
+Example:
 
 ```json
 ["74 configs", "ssh_files"]
 ```
 
-برای نمایش profile name در UI، tagهایی مثل `postgresql`, `mongodb`, `redis`, `ssh_files` را type حساب کنید و tag دیگر را profile name بدانید.
+To show the profile name in a UI, treat tags such as `postgresql`, `mongodb`, `redis` and `ssh_files` as the type, ignore the `profile:` tag, and treat the remaining tag as the profile name.
 
 ### Configuration Backup Requirements
 
-برای profile نوع `ssh_files`:
+For `ssh_files` profiles:
 
-- مسیرها باید absolute باشند.
-- `path_configs` حداقل یک مسیر لازم دارد.
-- هر مسیر exclude مستقل خودش را دارد.
-- اگر `auth_method = key` باشد، public key برنامه باید روی سرور مقصد نصب شده باشد.
-- روی سرور مقصد باید `rsync` نصب باشد.
-- backend هنگام create/update اتصال SSH و remote rsync را validate می‌کند.
+- Paths must be absolute.
+- `path_configs` needs at least one path.
+- Each path has its own exclude rules.
+- With `auth_method = key`, the application's public key must be installed on the target server.
+- `rsync` must be installed on the target server.
+- The backend validates the SSH connection and remote rsync on create and update.
 
 ### Download With Fetch
 
-نمونه دانلود:
+Download example:
 
 ```js
 async function downloadBackup(baseUrl, token, backupId) {

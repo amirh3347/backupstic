@@ -1,0 +1,24 @@
+title: How to back up MongoDB with restic and mongodump
+description: Back up MongoDB to an encrypted restic repository with mongodump archives, keep replica set dumps consistent, and restore with mongorestore.
+---
+<h1>How to back up MongoDB with restic</h1>
+<p class="lead"><code>mongodump</code> can write a whole backup as one stream, which restic can encrypt and store without a temporary file.</p>
+<h2>1. Stream mongodump into restic</h2>
+<p>With <code>RESTIC_REPOSITORY</code> and <code>RESTIC_PASSWORD_FILE</code> set and the repository initialised:</p>
+<pre><code>restic backup --tag mongodb \
+  --stdin-filename mongodb.archive \
+  --stdin-from-command -- mongodump --config=/root/mongodump.yaml --archive</code></pre>
+<p>Put the connection string in the config file as <code>uri: mongodb://user:password@db.example.com/?authSource=admin</code> and make it readable only by root. This keeps the password out of the process list.</p>
+<p>Do not add <code>--gzip</code>. restic already compresses, and uncompressed archives deduplicate better. <code>--stdin-from-command</code> needs restic 0.17 or newer and makes the backup fail if <code>mongodump</code> fails.</p>
+<h2>2. Keep the dump consistent</h2>
+<p>On a busy server, collections are dumped at slightly different moments. On a replica set, add <code>--oplog</code> to a full dump to capture writes made while it runs. It cannot be combined with a single-database dump.</p>
+<p>Sharded clusters need a coordinated backup method; a plain <code>mongodump</code> is not a consistent copy of a cluster that is taking writes.</p>
+<h2>3. Restore with mongorestore</h2>
+<pre><code>restic dump --tag mongodb latest /mongodb.archive \
+  | mongorestore --uri="mongodb://localhost:27017" --archive</code></pre>
+<p>Add <code>--oplogReplay</code> if you dumped with <code>--oplog</code>. <code>mongorestore</code> does not overwrite existing documents; <code>--drop</code> removes each collection before restoring it, so test on a separate server first.</p>
+<h2>Doing it with Backupstic</h2>
+<p><a href="{root}">Backupstic</a> adds a web dashboard, schedules and retention to this. Create a MongoDB profile, list the databases or use <code>all</code>, and choose a local, S3 or MinIO restic repository.</p>
+<p>Its health check restores the snapshot, compares checksums and reads the whole archive. It does not load the dump into a test MongoDB server, and profiles do not use <code>--oplog</code>, so keep running your own restore drills.</p>
+<p><a class="btn main" href="{root}#install">Install Backupstic</a></p>
+<p>Related: <a href="{root}guides/verify-restic-backups/">verify restic backups</a> · <a href="{root}guides/postgresql-backup-restic/">PostgreSQL</a> · <a href="{root}guides/redis-backup-restic/">Redis</a></p>

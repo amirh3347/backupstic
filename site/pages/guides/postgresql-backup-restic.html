@@ -1,0 +1,35 @@
+title: How to back up PostgreSQL with restic (and restore it)
+description: Stream pg_dump into an encrypted restic repository, detect failed dumps, schedule backups with retention, and restore PostgreSQL step by step.
+---
+<h1>How to back up PostgreSQL with restic</h1>
+<p class="lead">Dump the database with <code>pg_dump</code> and let restic encrypt, deduplicate and store the result. Do not point restic at a running PostgreSQL data directory: the copied files will not be consistent.</p>
+<h2>1. Create a restic repository</h2>
+<pre><code>export RESTIC_REPOSITORY=s3:https://s3.example.com/backups
+export RESTIC_PASSWORD_FILE=/root/.restic-password
+export AWS_ACCESS_KEY_ID=...
+export AWS_SECRET_ACCESS_KEY=...
+restic init</code></pre>
+<p>A local path such as <code>/srv/restic</code> also works. Keep a copy of the password away from this server, because the backups cannot be read without it.</p>
+<h2>2. Stream pg_dump into restic</h2>
+<pre><code>restic backup --tag shop \
+  --stdin-filename shop.sql \
+  --stdin-from-command -- pg_dump -h db.example.com -U postgres shop</code></pre>
+<p><code>--stdin-from-command</code> needs restic 0.17 or newer. It is safer than <code>pg_dump | restic backup --stdin</code>: if <code>pg_dump</code> fails, restic fails too and does not save a truncated dump as a good snapshot.</p>
+<p>Leave the dump uncompressed. restic compresses data itself, and compressed input deduplicates poorly between runs.</p>
+<p><code>pg_dump</code> covers one database. Roles and other cluster-wide objects need a second backup with <code>pg_dumpall --globals-only</code>.</p>
+<h2>3. Apply retention</h2>
+<pre><code>restic forget --tag shop \
+  --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune</code></pre>
+<p>Run both commands from cron or a systemd timer, and alert on a non-zero exit code.</p>
+<h2>4. Restore PostgreSQL from restic</h2>
+<pre><code>createdb shop_restored
+restic dump --tag shop latest /shop.sql | psql -v ON_ERROR_STOP=1 -d shop_restored</code></pre>
+<p>Restore into a new database first, check the data, and only then replace the original.</p>
+<h2>Doing it with Backupstic</h2>
+<p><a href="{root}">Backupstic</a> runs this workflow from a web dashboard. Create a PostgreSQL profile with a host, database names, a cron schedule and the number of backups to keep.</p>
+<p>Turn on <strong>Run a health check after every backup</strong> and it restores each snapshot and tests it. If you installed with <code>./init.sh --with-postgres-verify</code>, it also loads every dump into a scratch PostgreSQL server and reports the databases, tables and rows it found.</p>
+<p>Backupstic stores gzip-compressed dumps, so a download is ready for <code>gunzip -c shop.sql.gz | psql -d shop</code>. The trade-off is less deduplication between dumps than the uncompressed method above.</p>
+<p><a class="btn main" href="{root}#install">Install Backupstic</a></p>
+<h2>When a dump is not enough</h2>
+<p>Scheduled dumps lose whatever changed since the last run. For very large databases or point-in-time recovery, use WAL archiving with a tool such as pgBackRest or WAL-G.</p>
+<p>Related: <a href="{root}guides/verify-restic-backups/">verify restic backups</a> · <a href="{root}guides/mongodb-backup-restic/">MongoDB</a> · <a href="{root}guides/redis-backup-restic/">Redis</a></p>

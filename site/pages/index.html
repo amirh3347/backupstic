@@ -1,0 +1,64 @@
+title: Backupstic: self-hosted restic backup dashboard for databases
+description: Open source restic web UI that backs up PostgreSQL, MongoDB, Redis and SSH servers to local disk, S3 or MinIO, with automatic restore tests.
+---
+<div class="wrap hero">
+<h1>Restic backups you know you can restore</h1>
+<p class="lead">Backupstic is an open source, self-hosted web dashboard for restic. It backs up PostgreSQL, MongoDB, Redis and remote servers on a schedule, encrypts everything, and can test-restore each new backup.</p>
+<div class="actions">
+<a class="btn main" href="#install">Install with Docker</a>
+<a class="btn" href="{repo}">View on GitHub</a>
+</div>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="{root}assets/images/dashboard-dark.webp">
+<img class="shot" src="{root}assets/images/dashboard-light.webp" width="1600" height="915" alt="Backupstic dashboard with PostgreSQL, MongoDB and Redis backup profiles and verified restic snapshots">
+</picture>
+</div>
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Every backup can prove itself</h2>
+<p>A finished backup job only shows that something was written. Backupstic can take each new snapshot through the whole recovery path and report what happened.</p>
+<ul class="checks">
+<li>Restores and decrypts the restic snapshot</li>
+<li>Compares SHA-256 checksums after a full round trip</li>
+<li>Reads every archive inside the backup</li>
+<li>Loads PostgreSQL dumps into a scratch server</li>
+<li>Checks Redis RDB files with <code>redis-check-rdb</code></li>
+</ul>
+<p><a href="{root}guides/verify-restic-backups/">How to verify restic backups</a></p>
+</div>
+<img class="shot" src="{root}assets/images/backup-health-check.webp" width="1290" height="1277" loading="lazy" alt="Health check report showing a PostgreSQL dump restored into a test server">
+</div>
+</section>
+<section class="wrap">
+<h2>What restic leaves to you, handled</h2>
+<div class="grid">
+<div><h3>Database dumps</h3><p>Runs <code>pg_dump</code>, <code>mongodump</code> and <code>redis-cli --rdb</code> against your servers. There are no hook scripts to maintain.</p></div>
+<div><h3>Files over SSH</h3><p>Collects configuration and other paths from remote Linux servers with rsync, with separate exclude rules for each path.</p></div>
+<div><h3>Schedules and retention</h3><p>Each profile has its own cron schedule and number of backups to keep. Overlapping jobs wait for their turn.</p></div>
+<div><h3>S3, MinIO or local disk</h3><p>Use several restic repositories and choose where each profile is stored.</p></div>
+<div><h3>Disaster recovery</h3><p>Every repository holds an encrypted copy of its profiles. Connect it to a new server to get schedules and history back.</p></div>
+<div><h3>No lock-in</h3><p>Your data stays in standard restic repositories that the <code>restic</code> command line can open without Backupstic.</p></div>
+</div>
+</section>
+<section class="band" id="install">
+<div class="wrap">
+<h2>Install with Docker Compose</h2>
+<p>You need a Linux host with Docker Engine and Docker Compose v2.</p>
+<pre><code>git clone https://github.com/amirh3347/backupstic.git
+cd backupstic
+./init.sh
+docker compose up -d --build</code></pre>
+<p>Open <code>http://127.0.0.1:5000</code> and sign in with the password printed by <code>init.sh</code>. Before production use, read the <a href="{repo}/blob/main/docs/SETUP.md">setup guide</a>.</p>
+</div>
+</section>
+<section class="wrap" id="guides">
+<h2>Restic backup guides</h2>
+<p>Each guide covers the plain restic commands first, so it is useful with or without Backupstic.</p>
+<div class="grid">
+<div><h3><a href="{root}guides/postgresql-backup-restic/">Back up PostgreSQL with restic</a></h3><p>Stream <code>pg_dump</code> into restic, catch failed dumps, and restore.</p></div>
+<div><h3><a href="{root}guides/mongodb-backup-restic/">Back up MongoDB with restic</a></h3><p>Use <code>mongodump</code> archives and restore them with <code>mongorestore</code>.</p></div>
+<div><h3><a href="{root}guides/redis-backup-restic/">Back up Redis with restic</a></h3><p>Export an RDB file remotely, check it, and avoid the AOF restore trap.</p></div>
+<div><h3><a href="{root}guides/verify-restic-backups/">Verify restic backups</a></h3><p>What <code>restic check</code> proves, what it does not, and how to test a restore.</p></div>
+</div>
+</section>

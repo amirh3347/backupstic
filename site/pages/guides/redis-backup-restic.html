@@ -1,0 +1,29 @@
+title: How to back up Redis with restic (RDB export and restore)
+description: Export a Redis RDB snapshot from a local or remote server, check it, store it encrypted in restic, and restore it safely when AOF is enabled.
+---
+<h1>How to back up Redis with restic</h1>
+<p class="lead">Ask Redis for a fresh RDB file, check it, and store it in restic. This works against a remote server, with no access to its disk.</p>
+<h2>1. Export and check an RDB file</h2>
+<pre><code>export REDISCLI_AUTH='your-password'
+install -d -m 700 /var/backups/redis
+redis-cli -h redis.example.com --rdb /var/backups/redis/dump.rdb
+redis-check-rdb /var/backups/redis/dump.rdb</code></pre>
+<p><code>redis-cli --rdb</code> uses the replication protocol. The server forks to create the snapshot, so leave it spare memory and avoid peak hours.</p>
+<h2>2. Store it in restic</h2>
+<pre><code>restic backup --tag redis /var/backups/redis/dump.rdb
+restic forget --tag redis --keep-last 14 --prune</code></pre>
+<h2>3. Restore Redis</h2>
+<ol>
+<li>Stop Redis, otherwise it can overwrite your file when it shuts down.</li>
+<li>Extract the backup into the directory shown by <code>CONFIG GET dir</code>, and make the <code>redis</code> user its owner:
+<pre><code>restic dump --tag redis latest /var/backups/redis/dump.rdb &gt; /var/lib/redis/dump.rdb
+chown redis:redis /var/lib/redis/dump.rdb</code></pre></li>
+<li>If append-only mode is on, set <code>appendonly no</code> for the first start.</li>
+<li>Start Redis and check the key count with <code>redis-cli dbsize</code>.</li>
+<li>Turn append-only mode back on with <code>redis-cli config set appendonly yes</code>, then restore the setting in <code>redis.conf</code>.</li>
+</ol>
+<p class="note"><strong>The AOF trap:</strong> with <code>appendonly yes</code>, Redis loads the append-only files and ignores <code>dump.rdb</code>. Skipping step 3 is a common reason for a restored Redis starting empty.</p>
+<h2>Doing it with Backupstic</h2>
+<p><a href="{root}">Backupstic</a> exports, schedules and stores Redis backups from a web dashboard. Its health check restores each snapshot and runs <code>redis-check-rdb</code> on the file, either on demand or after every backup.</p>
+<p><a class="btn main" href="{root}#install">Install Backupstic</a></p>
+<p>Related: <a href="{root}guides/verify-restic-backups/">verify restic backups</a> · <a href="{root}guides/postgresql-backup-restic/">PostgreSQL</a> · <a href="{root}guides/mongodb-backup-restic/">MongoDB</a></p>

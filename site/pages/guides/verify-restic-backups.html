@@ -1,0 +1,34 @@
+title: How to verify restic backups and test a restore
+description: What restic check and --read-data really prove, how to run a restic restore test, and how to automate backup verification for databases.
+---
+<h1>How to verify restic backups</h1>
+<p class="lead"><code>restic check</code> tells you the repository is intact. It cannot tell you that the dump inside is complete. You need both answers.</p>
+<h2>1. Check the repository</h2>
+<pre><code># Structure and metadata only, fast
+restic check
+
+# Also download and verify one seventh of the data
+restic check --read-data-subset=1/7
+
+# Verify all data
+restic check --read-data</code></pre>
+<p>Plain <code>restic check</code> does not read your stored file contents, so it can miss damaged data. Rotating the subset from <code>1/7</code> to <code>7/7</code> through the week covers the repository without downloading it all at once.</p>
+<h2>2. Restore a snapshot</h2>
+<pre><code>restic restore latest --target /tmp/restore-test --verify</code></pre>
+<p><code>--verify</code> re-reads the restored files and compares them with the snapshot. This also proves that your password and storage credentials work, so run it from a different machine now and then.</p>
+<h2>3. Test what is inside</h2>
+<p>restic will faithfully preserve a broken dump. Check the content with its own tools:</p>
+<ul>
+<li><strong>Compressed files:</strong> <code>gzip -t dump.sql.gz</code></li>
+<li><strong>Redis:</strong> <code>redis-check-rdb dump.rdb</code></li>
+<li><strong>PostgreSQL:</strong> load it into an empty, disposable server with <code>psql -v ON_ERROR_STOP=1</code>, then look at a few tables</li>
+<li><strong>MongoDB:</strong> run <code>mongorestore</code> against a disposable server</li>
+</ul>
+<h2>Automate it with Backupstic</h2>
+<p><a href="{root}">Backupstic</a> runs these tests from a dashboard, on demand or after every backup. It restores the snapshot, builds and reopens an encrypted copy, compares SHA-256 checksums, and reads every archive. Redis files go through <code>redis-check-rdb</code>, and PostgreSQL dumps can be loaded into a scratch server.</p>
+<p><img class="shot" src="{root}assets/images/backup-health-check.webp" width="1290" height="1277" loading="lazy" alt="Backupstic health check report with seven passed steps and a PostgreSQL restore test"></p>
+<p>A check needs about three times the backup size in temporary disk space. MongoDB archives are read in full but not loaded into a server.</p>
+<p><a class="btn main" href="{root}#install">Install Backupstic</a></p>
+<h2>Still do a manual drill</h2>
+<p>Automated checks do not show whether your team can recover. A few times a year, rebuild a service from backups alone and write down how long it took.</p>
+<p>Related: <a href="{root}guides/postgresql-backup-restic/">PostgreSQL</a> · <a href="{root}guides/mongodb-backup-restic/">MongoDB</a> · <a href="{root}guides/redis-backup-restic/">Redis</a></p>
